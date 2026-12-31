@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 CONFIGURATION="${CONFIGURATION:-release}"
+APP_VERSION="${APP_VERSION:-1.0.0}"
+BUILD_NUMBER="${BUILD_NUMBER:-1}"
 swift build -c "$CONFIGURATION" --product OCRClipper >/dev/null
 BIN_DIR="$(swift build -c "$CONFIGURATION" --show-bin-path)"
 
@@ -14,6 +16,8 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/OCRClipper" "$APP/Contents/MacOS/OCRClipper"
 cp "$ROOT/Resources/Info.plist" "$APP/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleShortVersionString -string "$APP_VERSION" "$APP/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleVersion -string "$BUILD_NUMBER" "$APP/Contents/Info.plist"
 ICONSET="$ROOT/build/OCRClipperIcon.iconset"
 rm -rf "$ICONSET"
 mkdir -p "$ICONSET"

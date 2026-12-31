@@ -36,6 +36,12 @@ This builds an app bundle, installs it at `~/Applications/OCRClipper.app`, regis
 
 The local build is ad-hoc signed. Rebuilding replaces the binary, so macOS may require Screen Recording approval again.
 
+## Download a release
+
+Download the latest private release from the repository’s [Releases](https://github.com/hereisSwapnil/OCRClipper/releases) page. Open the downloaded `OCRClipper-*.dmg`, drag the app to `~/Applications`, and launch it.
+
+Releases are built on GitHub’s macOS runner by the tag-triggered release workflow. Each release runs the full test suite and packaged-app smoke test before publishing its DMG.
+
 ## First launch
 
 1. Launch OCR Clipper.
@@ -89,7 +95,8 @@ build/OCRClipper.app/Contents/MacOS/OCRClipper --unregister-login-item
 | `Tests/OCRClipperCoreTests/` | OCR integration tests and layout unit tests |
 | `Tests/fixtures/` | Packaged-app OCR fixture image |
 | `Resources/` | App metadata and icon assets |
-| `scripts/` | Build, install, test, smoke-test, and uninstall commands |
+| `scripts/` | Build, DMG package, install, test, smoke-test, and uninstall commands |
+| `.github/workflows/release.yml` | Automated tagged DMG release workflow |
 
 Vision receives PNG-backed image URLs because some macOS versions reject otherwise valid raw `CGImage` pixel buffers with `CRImageReaderError`. Small interactive selections are upscaled before retrying, and temporary files are removed after recognition.
 
