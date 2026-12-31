@@ -52,35 +52,50 @@ public enum OCRService {
         do {
             try VNImageRequestHandler(url: url, options: [:]).perform([request])
         } catch {
-            // Retry on CPU with an ImageIO-encoded PNG if Vision's GPU/ANE path
-            // fails (e.g. CRImageReaderError on certain regions/formats).
-            // Interactive selections can be very short or narrow even when the
-            // source PNG is valid. Vision's image reader rejects some of those
-            // dimensions, so the retry must use the same preparation path as
-            // in-memory images instead of retrying the original pixels.
-            let preparedFallback = prepareImageForVision(fallbackImage)
-            guard let fallbackURL = temporaryPNGURL(for: preparedFallback) else {
-                throw OCRServiceError.recognitionFailed(error.localizedDescription)
+            // Retry through progressively more conservative image/request paths.
+            // Interactive captures can have unusual profiles or very short
+            // dimensions even though the source PNG is valid.
+            var lastError: Error = error
+            let fallbackImages = [
+                prepareImageForVision(fallbackImage),
+                normalizeToSRGB(fallbackImage) ?? fallbackImage
+            ]
+
+            for (index, fallbackImage) in fallbackImages.enumerated() {
+                guard let fallbackURL = temporaryPNGURL(for: fallbackImage) else { continue }
+                defer { try? FileManager.default.removeItem(at: fallbackURL) }
+
+                let fallbackRequests = index == 0
+                    ? [makeTextRequest(usesCPUOnly: true)]
+                    : [makeTextRequest(usesCPUOnly: true, recognitionLevel: .accurate),
+                       makeTextRequest(usesCPUOnly: true, recognitionLevel: .fast, detectsLanguage: false)]
+
+                for fallbackRequest in fallbackRequests {
+                    do {
+                        try VNImageRequestHandler(url: fallbackURL, options: [:]).perform([fallbackRequest])
+                        return extractLines(from: fallbackRequest.results ?? [])
+                    } catch {
+                        lastError = error
+                    }
+                }
             }
-            defer { try? FileManager.default.removeItem(at: fallbackURL) }
-            let fallbackRequest = makeTextRequest(usesCPUOnly: true)
-            do {
-                try VNImageRequestHandler(url: fallbackURL, options: [:]).perform([fallbackRequest])
-                return extractLines(from: fallbackRequest.results ?? [])
-            } catch {
-                throw OCRServiceError.recognitionFailed(error.localizedDescription)
-            }
+
+            throw OCRServiceError.recognitionFailed(lastError.localizedDescription)
         }
 
         return extractLines(from: request.results ?? [])
     }
 
-    private static func makeTextRequest(usesCPUOnly: Bool) -> VNRecognizeTextRequest {
+    private static func makeTextRequest(
+        usesCPUOnly: Bool,
+        recognitionLevel: VNRequestTextRecognitionLevel = .accurate,
+        detectsLanguage: Bool = true
+    ) -> VNRecognizeTextRequest {
         let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = true
+        request.recognitionLevel = recognitionLevel
+        request.usesLanguageCorrection = detectsLanguage
         request.usesCPUOnly = usesCPUOnly
-        if #available(macOS 13.0, *) {
+        if #available(macOS 13.0, *), detectsLanguage {
             request.automaticallyDetectsLanguage = true
         }
         return request
