@@ -17,7 +17,7 @@ permissions:
 jobs:
   release:
     name: Build and publish DMG
-    runs-on: macos-14
+    runs-on: macos-13
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
@@ -38,8 +38,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$RELEASE_TAG" \
-            "dist/OCRClipper-${RELEASE_TAG#v}.dmg" \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "OCR Clipper $RELEASE_TAG" \
-            --generate-notes
+          ASSET="dist/OCRClipper-${RELEASE_TAG#v}.dmg"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" "$ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "OCR Clipper $RELEASE_TAG" \
+              --generate-notes
+          fi
